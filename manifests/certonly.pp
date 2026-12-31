@@ -325,6 +325,8 @@ define letsencrypt::certonly (
     path        => $facts['path'],
     environment => $environment,
     provider    => 'shell',
+    # FEO: a failing certbot run (e.g. DNS of one domain not pointing to us yet) must not fail the agent run
+    returns     => [0, 1],
     require     => [
       File['/usr/local/sbin/letsencrypt-domain-validation'],
     ],
