@@ -18,9 +18,12 @@ class letsencrypt::config (
 
   file { $config_dir: ensure => directory }
 
+  # purge has no effect without recurse: renew scripts of removed certificates stayed forever
   file { $letsencrypt::cron_scripts_path:
-    ensure => directory,
-    purge  => true,
+    ensure       => directory,
+    purge        => true,
+    recurse      => true,
+    recurselimit => 1,
   }
 
   if $email {
