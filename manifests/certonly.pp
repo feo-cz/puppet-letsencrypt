@@ -311,9 +311,19 @@ define letsencrypt::certonly (
 
   $verify_domains = join(unique($domains), '\' \'')
 
-  if $ensure == 'present' {
-    $exec_ensure = { 'unless' => ['test ! -f /usr/local/sbin/letsencrypt-domain-validation',
-    "/usr/local/sbin/letsencrypt-domain-validation ${live_path} '${verify_domains}'"] }
+  # FEO: the letsencrypt_certificates fact lists the DNS SANs of every live certificate. If the
+  # certificate already covers exactly the requested domains, only check that the file still
+  # exists (no process) instead of running the validation script (shell + openssl pipeline)
+  # for every certificate on every agent run.
+  $fact_domains = $facts.dig('letsencrypt_certificates', "${config_dir}/live/${live_path_certname}")
+  $wanted_domains = $domains.map |$domain| { downcase($domain) }.unique.sort
+  $fact_match = $fact_domains =~ Array[String, 1] and $fact_domains == $wanted_domains
+
+  if $ensure == 'present' and $fact_match {
+    $exec_ensure = { 'creates' => $live_path }
+  } elsif $ensure == 'present' {
+    # the validation script is required below, so it always exists when this runs
+    $exec_ensure = { 'unless' => "/usr/local/sbin/letsencrypt-domain-validation ${live_path} '${verify_domains}'" }
   } else {
     $exec_ensure = { 'onlyif' => "/usr/local/sbin/letsencrypt-domain-validation ${live_path} '${verify_domains}'" }
   }
